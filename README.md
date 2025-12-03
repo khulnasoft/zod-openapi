@@ -3,7 +3,7 @@
   <h1 align="center">zod-openapi</h1>
 </p>
 <p align="center">
-A Typescript library to create full OpenAPI 3.x documentation from <a href="https://github.com/colinhacks/zod">Zod</a> Schemas
+A Typescript library to use <a href="https://github.com/colinhacks/zod">Zod</a> Schemas to create OpenAPI v3.x documentation
 </p>
 <div align="center">
 <a href="https://www.npmjs.com/package/zod-openapi"><img src="https://img.shields.io/npm/v/zod-openapi"/><a>
@@ -25,11 +25,11 @@ npm install zod zod-openapi
 yarn add zod zod-openapi
 ```
 
-## API
+## Usage
 
 ### `extendZodWithOpenApi`
 
-Mutates Zod with an `.openapi()` method and extra metadata. Make a side-effectful import at the top of your entry point(s).
+This mutates Zod to add an extra `.openapi()` method. Make a side-effectful import at the top of your entry point(s).
 
 ```typescript
 import { z } from 'zod';
@@ -39,6 +39,20 @@ extendZodWithOpenApi(z);
 
 z.string().openapi({ description: 'hello world!', example: 'hello world' });
 ```
+
+#### `.openapi()`
+
+Use the `.openapi()` method to add metadata to a specific Zod type. The `.openapi()` method takes an object with the following options:
+
+|     Option      |                                                         Description                                                         |
+| :-------------: | :-------------------------------------------------------------------------------------------------------------------------: |
+| OpenAPI Options | This will take any option you would put on a [SchemaObject](https://swagger.io/docs/specification/data-models/data-types/). |
+|  `effectType`   |                             Use to override the creation type for a [Zod Effect](#zod-effects)                              |
+|     `param`     |                                Use to provide metadata for [request parameters](#parameters)                                |
+|    `header`     |                              Use to provide metadata for [response headers](#response-headers)                              |
+|      `ref`      |                                 Use this to [auto register a schema](#creating-components)                                  |
+|    `refType`    |                 Use this to set the creation type for a component which is not referenced in the document.                  |
+|     `type`      |                 Use this to override the generated type. If this is provided no metadata will be generated.                 |
 
 ### `createDocument`
 
@@ -160,8 +174,6 @@ Generates the following object:
 }
 ```
 
-## Usage
-
 ### Request Parameters
 
 Query, Path, Header & Cookie parameters can be created using the `requestParams` key under the `method` key as follows:
@@ -206,7 +218,7 @@ createDocument({
 
 ### Request Body
 
-Where you would normally declare the [media type](https://swagger.io/docs/specification/media-types/), instead declare the `content` as `application/json` and set the `schema` as your Zod Schema as follows.
+Where you would normally declare the [media type](https://swagger.io/docs/specification/media-types/), set the `schema` as your Zod Schema as follows.
 
 ```typescript
 createDocument({
@@ -315,13 +327,17 @@ createDocument({
 
 ##### Zod Effects
 
-`.transform()` is complicated because it technically comprises of two types (input & output). This means that we need to understand which type you are creating.
+`.transform()` and `.pipe()` are complicated because they technically comprise of two types (input & output). This means that we need to understand which type you are creating. In particular with transform it is very difficult to infer the output type. This library will automatically select which _type_ to use by checking how the schema is used based on the following rules:
 
-If a registered schema with a transform or pipeline is used in both a request and response schema you will receive an error because the created schema for each will be different. To override the creation type for a specific ZodEffect, add an `.openapi()` field and set the `effectType` field to `input` or `output`. This will force this library to always generate the input/output type even if we are creating a response (output) or request (input) type. You typically want to use this when your know your transform has not changed the type.
+_Input_: Request Bodies, Request Parameters, Headers
+
+_Output_: Responses, Response Headers
+
+If a registered schema with a transform or pipeline is used in both a request and response schema you will receive an error because the created schema for each will be different. To override the creation type for a specific ZodEffect, add an `.openapi()` field on it and set the `effectType` field to `input` or `output`. This will force this library to always generate the input/output type even if we are creating a response (output) or request (input) type. You typically want to use this when you know your transform has not changed the type.
 
 `.preprocess()` will always return the `output` type even if we are creating an input schema. If a different input type is required you can achieve this with a `.transform()` combined with a `.pipe()` or simply declare a manual `type` in `.openapi()`.
 
-If you are adding a ZodSchema directly to the `components` section which is not referenced anywhere in the document, additional context may be required to create either an input schema or an output schema. You can do this by setting the `refType` field to `input` or `output` in `.openapi()`. This defaults to `output` by default.
+If you are adding a ZodSchema directly to the `components` section which is not referenced anywhere in the document, additional context may be required to create either an input or output schema. You can do this by setting the `refType` field to `input` or `output` in `.openapi()`. This defaults to `output` by default.
 
 #### Parameters
 
@@ -483,6 +499,7 @@ For example in `z.string().nullable()` will be rendered differently
 
 ## Supported Zod Schema
 
+- ZodAny
 - ZodArray
   - `minItems`/`maxItems` mapping for `.length()`, `.min()`, `.max()`
 - ZodBoolean
@@ -513,6 +530,7 @@ For example in `z.string().nullable()` will be rendered differently
   - `allOf` mapping for `.extend()` when the base object is registered and does not have `catchall()`, `strict()` and extension does not override a field.
 - ZodOptional
 - ZodPipeline
+  - See [Zod Effects](#zod-effects) for more information.
 - ZodRecord
 - ZodSet
   - Treated as an array with `uniqueItems` (you may need to add a pre-process)
@@ -541,6 +559,8 @@ See the library in use in the [examples](./examples/) folder.
 - Simple - [setup](./examples/simple/createSchema.ts) | [openapi.yml](./examples/simple/openapi.yml) | [redoc documentation](https://samchungy.github.io/zod-openapi/examples/simple/redoc-static.html)
 
 ## Ecosystem
+
+- [fastify-zod-openapi](https://github.com/samchungy/fastify-zod-openapi) - Fastify plugin for zod-openapi. This includes type provider, Zod schema validation, Zod schema serialization and Swagger UI support.
 
 - [eslint-plugin-zod-openapi](https://github.com/samchungy/eslint-plugin-zod-openapi) - Eslint rules for zod-openapi. This includes features which can autogenerate Typescript comments for your Zod types based on your `description`, `example` and `deprecated` fields.
 
@@ -665,7 +685,8 @@ const document = createDocument({
 - Yarn 1.x
 
 ```shell
-yarn install
+yarn
+yarn build
 ```
 
 ### Test
